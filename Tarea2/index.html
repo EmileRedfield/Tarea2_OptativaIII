@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rastreador de Hábitos - Steampunk</title>
+
+  <!-- Vue 3 + Vue Router -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://unpkg.com/vue-router@4/dist/vue-router.global.prod.js"></script>
+
+  <!-- Fuente estilo steampunk (retro con serif) -->
+  <link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Special+Elite&display=swap" rel="stylesheet">
+
+  <style>
+    /* ===== PALETA STEAMPUNK SUAVE ===== */
+    :root {
+      --bg: #e9e3d7;
+      --card: #f7f2e9;
+      --border: #c1a67d;
+      --accent: #8c5c3d;
+      --accent-dark: #5c3b26;
+      --text: #2b1f1c;
+      --muted: #6e5a4a;
+      --gold: #cfa646;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Special Elite', serif;
+      background: var(--bg) url('https://www.transparenttextures.com/patterns/old-wall.png');
+      margin: 0;
+      padding: 20px;
+      color: var(--text);
+    }
+
+    h1, h2, h3 {
+      font-family: 'UnifrakturCook', cursive;
+      color: var(--accent-dark);
+      margin: 0.3em 0;
+    }
+
+    .container { max-width: 950px; margin: 0 auto; }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 4px 4px 12px rgba(0,0,0,0.2);
+      transition: transform 0.2s ease;
+    }
+    .card:hover { transform: translateY(-2px); }
+
+    input, select {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fdfbf6;
+      font-family: inherit;
+      color: var(--text);
+    }
+
+    button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: inherit;
+      background: linear-gradient(180deg, var(--accent), var(--accent-dark));
+      color: #fff;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.2),
+                  inset 0 -2px 4px rgba(0,0,0,0.3);
+      transition: all 0.2s ease;
+    }
+    button:hover {
+      background: linear-gradient(180deg, var(--accent-dark), var(--accent));
+    }
+    button.secondary {
+      background: #d2c4aa;
+      color: var(--text);
+    }
+
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    a { color: var(--accent); text-decoration: none; font-weight: bold; }
+    a:hover { color: var(--gold); }
+
+    .muted { color: var(--muted); }
+
+    /* Responsive */
+    @media (max-width:720px){ .columns{ display:block } .columns > *{ margin-bottom:14px } }
+    @media (min-width:721px){ .columns{ display:flex; gap:14px } .columns > *{ flex:1 } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // ==== COMPONENTES ====
+    const HeaderSummary = {
+      props: ['total'],
+      template: `
+        <div class="card" style="text-align:center">
+          <h1>Rastreador de Hábitos ⚙️</h1>
+          <p v-if="total">Actualmente sigues <strong>{{ total }}</strong> hábito(s).</p>
+          <p v-else>¡Comienza a forjar nuevos hábitos! 🕰️</p>
+        </div>
+      `
+    }
+
+    const AddHabitForm = {
+      data() { return { title:'', freq:'daily', note:'' } },
+      template: `
+        <form class="card" @submit.prevent="submit">
+          <h3>➕ Nuevo hábito</h3>
+          <label>Nombre
+            <input v-model="title" required placeholder="Ej: Escribir en diario">
+          </label>
+          <label>Frecuencia
+            <select v-model="freq">
+              <option value="daily">Diario</option>
+              <option value="weekly">Semanal</option>
+              <option value="monthly">Mensual</option>
+            </select>
+          </label>
+          <label>Nota
+            <input v-model="note" placeholder="Detalles opcionales">
+          </label>
+          <button type="submit">Agregar hábito</button>
+        </form>
+      `,
+      methods: {
+        submit() {
+          if(!this.title.trim()) return
+          const habit = { id: Date.now().toString(), title: this.title.trim(), freq: this.freq, note: this.note.trim(), createdAt: new Date().toISOString() }
+          this.$emit('add-habit', habit)
+          this.title = ''; this.freq = 'daily'; this.note = ''
+        }
+      }
+    }
+
+    const HabitList = {
+      props: ['habits'],
+      template: `
+        <div class="card">
+          <h3>📜 Lista de hábitos</h3>
+          <ul>
+            <li v-for="h in habits" :key="h.id">
+              <div>
+                <router-link :to="'/habit/'+h.id">{{ h.title }}</router-link>
+                <div><small class="muted">{{ h.freq }}</small></div>
+              </div>
+              <button class="secondary" @click="$emit('delete-habit', h.id)">Eliminar</button>
+            </li>
+          </ul>
+          <p v-if="!habits.length" class="muted">Aún no tienes hábitos registrados.</p>
+        </div>
+      `
+    }
+
+    const HabitDetail = {
+      template: `
+        <div class="card">
+          <button class="secondary" @click="$router.back()">← Volver</button>
+          <div v-if="habit">
+            <h2>{{ habit.title }}</h2>
+            <p><strong>Frecuencia:</strong> {{ habit.freq }}</p>
+            <p v-if="habit.note"><strong>Nota:</strong> {{ habit.note }}</p>
+            <p><small>Creado: {{ formattedDate }}</small></p>
+          </div>
+          <p v-else class="muted">Hábito no encontrado.</p>
+        </div>
+      `,
+      data() { return { habit: null } },
+      computed: {
+        formattedDate() {
+          return this.habit?.createdAt ? new Date(this.habit.createdAt).toLocaleString() : ''
+        }
+      },
+      created() {
+        const arr = JSON.parse(localStorage.getItem('vue-habits') || '[]')
+        this.habit = arr.find(h => h.id === this.$route.params.id) || null
+      }
+    }
+
+    // HOME
+    const Home = {
+      components: { HeaderSummary, AddHabitForm, HabitList },
+      template: `
+        <div class="container">
+          <HeaderSummary :total="habits.length" />
+          <div class="columns">
+            <AddHabitForm @add-habit="addHabit" />
+            <HabitList :habits="habits" @delete-habit="deleteHabit" />
+          </div>
+        </div>
+      `,
+      data() { return { habits: [] } },
+      created() {
+        const raw = localStorage.getItem('vue-habits')
+        if(raw) this.habits = JSON.parse(raw)
+      },
+      watch: {
+        habits: { deep:true, handler(v){ localStorage.setItem('vue-habits', JSON.stringify(v)) } }
+      },
+      methods: {
+        addHabit(h){ this.habits.push(h) },
+        deleteHabit(id){ this.habits = this.habits.filter(x => x.id!==id) }
+      }
+    }
+
+    const App = { template:`<router-view></router-view>` }
+
+    const routes = [
+      { path:'/', component: Home },
+      { path:'/habit/:id', component: HabitDetail }
+    ]
+    const router = VueRouter.createRouter({ history: VueRouter.createWebHashHistory(), routes })
+    Vue.createApp(App).use(router).mount('#app')
+  </script>
+</body>
+</html>
